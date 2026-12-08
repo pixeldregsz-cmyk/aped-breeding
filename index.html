@@ -164,22 +164,26 @@
     color:var(--gold2);text-transform:uppercase;text-shadow:0 2px 6px #000}
   .nparent .role{font-family:Verdana,sans-serif;font-size:9px;letter-spacing:2px;color:var(--dim);text-transform:uppercase;text-shadow:0 2px 6px #000}
   /* the hero cradle — nearest thing in the room, a photographic carved
-   * walnut cradle on its rockers, and it rocks where you can see it:
-   * ±5 degrees on a slow, weighty 3.8s ease around a pivot at the rocker
-   * line, with the contact shadow travelling ±9% and breathing on the
-   * same clock — darker and wider at centre-pass, lighter at extremes. */
+   * walnut cradle on its rockers, and it rocks where you can see it.
+   * The rock rides the standalone `rotate` and `translate` properties,
+   * never `transform`, so no transform rule can eat it: ±5 degrees and
+   * ±8px of travel on a slow, weighty 3.8s ease around a pivot at the
+   * rocker line. The contact shadow is a sibling painted ABOVE the
+   * photograph at the rocker line — the photograph is opaque, so a
+   * shadow underneath it could never be seen — travelling ±14px on
+   * the same clock and breathing .42 to .72 as it goes. */
   .ncradle{position:absolute;left:50%;bottom:10.5%;transform:translateX(-50%);z-index:5;width:min(430px,78%);
     background:none;border:none;padding:0;cursor:pointer;font-family:inherit;-webkit-tap-highlight-color:transparent;text-align:center}
-  .ncradle .cshadow{position:absolute;left:5%;right:5%;bottom:34px;height:26px;z-index:0;pointer-events:none;
+  .ncradle .cshadow{position:absolute;left:5%;right:5%;bottom:24px;height:26px;z-index:2;pointer-events:none;
     background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,.62),rgba(0,0,0,.28) 55%,transparent 75%);
     filter:blur(3px);animation:nshadow 3.8s ease-in-out infinite}
-  @keyframes nshadow{0%{transform:translateX(-9%) scaleX(.9);opacity:.42}50%{transform:translateX(0) scaleX(1.05);opacity:.72}100%{transform:translateX(9%) scaleX(.9);opacity:.42}}
+  @keyframes nshadow{0%,100%{translate:-14px 0;opacity:.42}50%{translate:14px 0;opacity:.72}}
   .ncradle .rockwrap{display:block;position:relative;z-index:1;animation:nrock 3.8s ease-in-out infinite;transform-origin:50% 96%}
-  @keyframes nrock{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+  @keyframes nrock{0%,100%{rotate:-5deg;translate:-8px 0}50%{rotate:5deg;translate:8px 0}}
   .ncradle.excited .rockwrap{animation:nrockfast .95s ease-in-out 3}
   .ncradle.excited .cshadow{animation:nshadowfast .95s ease-in-out 3}
-  @keyframes nrockfast{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
-  @keyframes nshadowfast{0%{transform:translateX(-11%) scaleX(.88);opacity:.4}50%{transform:translateX(0) scaleX(1.06);opacity:.74}100%{transform:translateX(11%) scaleX(.88);opacity:.4}}
+  @keyframes nrockfast{0%,100%{rotate:-7deg;translate:-11px 0}50%{rotate:7deg;translate:11px 0}}
+  @keyframes nshadowfast{0%,100%{translate:-19px 0;opacity:.4}50%{translate:19px 0;opacity:.74}}
   .ncradle img{display:block;width:100%;height:auto}
   .ncradle .cplaque{position:absolute;left:50%;top:63%;transform:translateX(-50%);white-space:nowrap;
     font-family:Verdana,sans-serif;font-size:clamp(8.5px,1.6vw,11px);letter-spacing:2px;color:#241a05;text-transform:uppercase;
@@ -883,14 +887,31 @@ render();
   var cradle = document.getElementById("ncradle");
   var sheetFold = document.getElementById("sheet-fold");
   var tapHint = document.getElementById("tap-hint");
+  var excitedTimer = null;
+  function calmCradle() {
+    /* the hard rock is over: the class comes off, and the idle rock —
+     * a separate, always-on animation the excited rule was overriding —
+     * takes over again on its own. Leaving the class on would strand
+     * the cradle on a finished finite animation: frozen flat, forever. */
+    cradle.classList.remove("excited");
+    excitedTimer = null;
+  }
   if (cradle && sheetFold) {
     cradle.addEventListener("click", function () {
+      if (excitedTimer) { clearTimeout(excitedTimer); excitedTimer = null; }
       cradle.classList.remove("excited");
       void cradle.offsetWidth; /* restart the hard rock */
       cradle.classList.add("excited");
+      excitedTimer = setTimeout(calmCradle, 2900); /* .95s x 3 swings, plus a breath */
       var open = sheetFold.classList.toggle("open");
       cradle.setAttribute("aria-expanded", String(open));
       tapHint.textContent = open ? "Tap the cradle — fold her sheet away" : "Tap the cradle — see her locked sheet";
+    });
+    cradle.addEventListener("animationend", function (e) {
+      if (e.animationName === "nrockfast" && cradle.classList.contains("excited")) {
+        if (excitedTimer) { clearTimeout(excitedTimer); }
+        calmCradle();
+      }
     });
   }
 
